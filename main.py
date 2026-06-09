@@ -3,6 +3,7 @@ from fastapi import FastAPI, UploadFile, File
 from pydantic import BaseModel
 from dotenv import load_dotenv
 import uvicorn
+from fastapi.middleware.cors import CORSMiddleware
 
 # Carga de documentos y embeddings
 from langchain_community.document_loaders import PyPDFLoader
@@ -19,6 +20,15 @@ from langchain_core.prompts import ChatPromptTemplate
 
 load_dotenv()
 app = FastAPI()
+
+# Configuración de CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],  # Orígenes permitidos
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 llm = ChatGoogleGenerativeAI(model="models/gemini-2.5-flash")
 # Cambia tu línea actual por esta:
