@@ -1,0 +1,24 @@
+# Archivos de entorno con secretos
+.env
+
+# Base de datos de Chroma (se genera en producción)
+chroma_db/
+
+# Entorno virtual
+venv/
+
+# Archivos Python compilados
+__pycache__/
+*.pyc
+*.pyo
+
+# Archivos temporales
+temp_*
+*.tmp
+
+# Dependencias (se incluyen requirements.txt en su lugar)
+# (Opcional, pero no subas la carpeta venv)
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
