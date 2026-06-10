@@ -1,31 +1,34 @@
 <template>
   <div class="chat-wrapper">
-    <div class="messages-container" ref="chatBox">
-      <div 
-        v-for="(msg, index) in store.messages" 
-        :key="index" 
-        :class="['message-row', msg.sender]"
-      >
-        <div class="message-bubble">
-          {{ msg.text }}
-        </div>
+    <!-- Área de mensajes (scroll oculto) -->
+    <div class="messages" ref="messagesContainer">
+      <div v-for="(msg, index) in store.messages" :key="index" :class="`message ${msg.sender}`">
+        {{ msg.text }}
       </div>
-      
-      <div v-if="store.isLoading" class="message-row ai">
-        <div class="message-bubble loading-dots">Pensando...</div>
-      </div>
+      <div v-if="store.isLoading" class="message ai typing">Pensando...</div>
     </div>
 
-    <div class="input-area">
-      <div class="input-box">
-        <input 
-          v-model="nuevaPregunta" 
-          @keyup.enter="enviar" 
-          placeholder="Escribe tu duda sobre el CV de Andre..." 
-          :disabled="store.isLoading"
+    <!-- Barra de entrada (con posible adjunto) -->
+    <div class="input-bar">
+      <!-- Chip del archivo adjunto (antes de procesar) -->
+      <div v-if="store.pendingFile" class="attached-file">
+        <span class="file-name">📄 {{ store.pendingFile.name }}</span>
+        <button class="remove-attachment" @click="removeAttachment" title="Quitar archivo">✕</button>
+      </div>
+
+      <div class="input-row">
+        <label class="file-button" title="Adjuntar PDF">
+          📄
+          <input type="file" accept=".pdf" @change="onFileChange" hidden />
+        </label>
+        <input
+          v-model="pregunta"
+          @keyup.enter="enviar"
+          placeholder="Escribe tu pregunta..."
+          class="text-input"
         />
-        <button :disabled="store.isLoading || !nuevaPregunta.trim()" @click="enviar">
-          Enviar
+        <button class="send-button" @click="enviar" :disabled="store.isLoading || (!pregunta.trim() && !store.pendingFile)">
+          ➤
         </button>
       </div>
     </div>
@@ -35,146 +38,183 @@
 <script setup>
 import { ref, watch, nextTick } from 'vue';
 import { useChatStore } from '../stores/chatStore';
-import gsap from 'gsap';
 
 const store = useChatStore();
-const nuevaPregunta = ref('');
-const chatBox = ref(null);
+const pregunta = ref('');
+const messagesContainer = ref(null);
 
-const enviar = () => {
-  if (nuevaPregunta.value.trim()) {
-    store.sendMessage(nuevaPregunta.value);
-    nuevaPregunta.value = '';
-  }
-};
-
-// Auto-scroll hacia abajo cuando hay un nuevo mensaje
-watch(() => store.messages.length, async () => {
-  await nextTick();
-  if (chatBox.value) {
-    chatBox.value.scrollTop = chatBox.value.scrollHeight;
-    
-    // Pequeña animación GSAP para el último mensaje
-    const newMsg = chatBox.value.lastElementChild;
-    if(newMsg) {
-      gsap.from(newMsg, { y: 20, opacity: 0, duration: 0.4, ease: "power2.out" });
+function scrollToBottom() {
+  nextTick(() => {
+    if (messagesContainer.value) {
+      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
     }
-  }
+  });
+}
+
+watch(() => store.messages.length, () => scrollToBottom());
+watch(() => store.isLoading, (newVal, oldVal) => {
+  if (oldVal && !newVal) scrollToBottom();
 });
+
+async function enviar() {
+  if (!pregunta.value.trim() && !store.pendingFile) return;
+  await store.sendMessage(pregunta.value);
+  pregunta.value = '';
+  scrollToBottom();
+}
+
+function onFileChange(e) {
+  const file = e.target.files[0];
+  if (file) {
+    store.setPendingFile(file);
+    e.target.value = '';
+  }
+}
+
+function removeAttachment() {
+  store.clearPendingFile();
+}
 </script>
 
 <style scoped>
 .chat-wrapper {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   height: 100vh;
-  max-width: 800px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 2rem 1rem;
-  box-sizing: border-box;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  padding: 20px 20px 40px;  /* más espacio abajo */
+  color: #e0e0e0;
+  font-family: 'Segoe UI', sans-serif;
 }
 
-.messages-container {
+.messages {
   flex: 1;
   overflow-y: auto;
+  padding: 10px 0;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  padding: 1rem;
-  scrollbar-width: thin;
-  scrollbar-color: #ff8c00 transparent;
+  gap: 12px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.messages::-webkit-scrollbar {
+  display: none;
 }
 
-.message-row {
-  display: flex;
-  width: 100%;
-}
-
-.message-row.user {
-  justify-content: flex-end;
-}
-
-.message-row.ai {
-  justify-content: flex-start;
-}
-
-.message-bubble {
-  max-width: 75%;
-  padding: 1rem 1.5rem;
-  border-radius: 12px;
-  font-size: 1rem;
+.message {
+  max-width: 80%;
+  padding: 10px 16px;
+  border-radius: 18px;
   line-height: 1.5;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  word-wrap: break-word;
 }
 
-.user .message-bubble {
-  background: #2a2a35;
-  color: #e0e0e0;
-  border-bottom-right-radius: 2px;
-  border: 1px solid #3f3f4e;
+.message.user {
+  align-self: flex-end;
+  background: rgba(128, 0, 255, 0.7);  /* menos transparente */
+  border: 1px solid rgba(128, 0, 255, 0.9);
 }
 
-.ai .message-bubble {
-  background: linear-gradient(145deg, #cc7000, #b35f00); /* Tonos naranjas */
-  color: #ffffff;
-  border-bottom-left-radius: 2px;
+.message.ai {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.input-area {
-  padding: 1rem 0;
-  margin-top: auto;
+.typing {
+  font-style: italic;
+  opacity: 0.7;
 }
 
-.input-box {
+.input-bar {
+  background: rgba(20, 20, 20, 0.8);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  border: 1px solid rgba(128, 0, 255, 0.3);
+  overflow: hidden;
+  margin-top: 10px;
+  margin-bottom: 35px;  /* espacio extra abajo */
+}
+
+.attached-file {
   display: flex;
-  background: #1e1e26;
-  border-radius: 30px;
-  padding: 0.5rem;
-  border: 1px solid #3f3f4e;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 4px;
+  background: rgba(128, 0, 255, 0.15);
+  border-bottom: 1px solid rgba(128, 0, 255, 0.2);
+}
+.file-name {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ddd;
+}
+.remove-attachment {
+  background: none;
+  border: none;
+  color: #aaa;
+  font-size: 18px;
+  cursor: pointer;
+}
+.remove-attachment:hover {
+  color: #ff5555;
 }
 
-input {
+.input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+}
+
+.text-input {
   flex: 1;
   background: transparent;
   border: none;
-  color: #fff;
-  padding: 0.8rem 1.5rem;
-  font-size: 1rem;
   outline: none;
+  color: white;
+  font-size: 16px;
+  padding: 8px 0;
 }
-
-input::placeholder {
+.text-input::placeholder {
   color: #888;
 }
 
-button {
-  background: linear-gradient(90deg, #ff8c00, #ffb300);
-  color: #121212;
-  border: none;
-  border-radius: 25px;
-  padding: 0.8rem 1.5rem;
-  font-weight: bold;
+.file-button {
   cursor: pointer;
-  transition: transform 0.2s, opacity 0.2s;
+  font-size: 20px;
+  padding: 6px;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+.file-button:hover {
+  background: rgba(128, 0, 255, 0.3);
 }
 
-button:disabled {
-  opacity: 0.5;
+.send-button {
+  background: rgba(128, 0, 255, 0.6);
+  border: none;
+  color: white;
+  font-size: 20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.send-button:hover {
+  background: rgba(128, 0, 255, 0.9);
+}
+.send-button:disabled {
+  opacity: 0.4;
   cursor: not-allowed;
-}
-
-button:not(:disabled):hover {
-  transform: scale(1.05);
-}
-
-/* Animación de los puntitos pensando */
-.loading-dots {
-  animation: pulse 1.5s infinite alternate;
-}
-@keyframes pulse {
-  0% { opacity: 0.6; }
-  100% { opacity: 1; }
 }
 </style>

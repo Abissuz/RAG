@@ -1,55 +1,89 @@
 <template>
-  <div class="main-wrapper">
-    <div class="aurora-strip" ref="auroraRef"></div>
-    
-    <div class="chat-content">
-      <ChatView />
+  <div ref="glowRef" class="app-background" :style="backgroundStyle">
+    <!-- Cubo 3D girando -->
+    <div class="cube-container">
+      <div class="cube">
+        <div class="face front"></div>
+        <div class="face back"></div>
+        <div class="face right"></div>
+        <div class="face left"></div>
+        <div class="face top"></div>
+        <div class="face bottom"></div>
+      </div>
     </div>
+
+    <!-- Zona de contenido -->
+    <ChatView />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
-import { useAurora } from './composables/useAurora';
+import { computed } from 'vue';
 import ChatView from './components/ChatView.vue';
+import { useMouseGlow } from './composables/useMouseGlow.js';
 
-// Referencia al div
-const auroraRef = ref(null);
+const { glowRef, pos } = useMouseGlow();
 
-// Extraemos la lógica de nuestro composable
-const { initAuroraAnimation } = useAurora();
-
-onMounted(() => {
-  initAuroraAnimation(auroraRef);
-});
+const backgroundStyle = computed(() => ({
+  background: `radial-gradient(circle at ${pos.value.x * 100}% ${pos.value.y * 100}%, rgba(128, 0, 255, 0.15), transparent 50%),
+               radial-gradient(circle at ${(1 - pos.value.x) * 100}% ${(1 - pos.value.y) * 100}%, rgba(255, 0, 255, 0.1), transparent 50%),
+               #0d0d0d`,
+}));
 </script>
 
-<style>
-/* ... (Los mismos estilos del paso anterior) ... */
-.main-wrapper {
-  position: relative;
-  background: #121212; /* Fondo oscuro */
-  min-height: 100vh;
-  overflow: hidden;
-  display: flex;
-}
-
-.aurora-strip {
-  position: absolute;
+<style scoped>
+.app-background {
+  position: fixed;
   top: 0;
-  right: 10%; 
-  width: 80px;          /* Más ancha para que se note el color */
-  height: 80vh;         /* Ocupa casi toda la altura para que el rayo sea largo */
-  /* El gradiente se desvanece en las puntas para un efecto de luz real */
-  background: linear-gradient(to bottom, rgba(255, 94, 0, 0), #ff5e00, #ffdd00, rgba(255, 221, 0, 0));
-  filter: blur(45px);   /* Difuminado extremo */
-  opacity: 0.5;         /* Un poco transparente para no cegar */
-  pointer-events: none; /* Fundamental: evita que el rayo bloquee tus clics en el chat */
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: #0d0d0d;
+  overflow: hidden;
   z-index: 0;
+  transition: background 0.3s ease;
 }
 
-.chat-content {
+/* Cubo 3D */
+.cube-container {
+  perspective: 800px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100px;
+  height: 100px;
+  z-index: 1;
+}
+
+.cube {
   width: 100%;
-  z-index: 10; /* Para que el chat quede por encima de la aurora */
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: spin 12s infinite linear;
+}
+
+.face {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background: rgba(128, 0, 255, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 20px rgba(128, 0, 255, 0.5);
+  border-radius: 10px;
+  backdrop-filter: blur(5px);
+}
+
+.front  { transform: translateZ(50px); }
+.back   { transform: rotateY(180deg) translateZ(50px); }
+.right  { transform: rotateY(90deg) translateZ(50px); }
+.left   { transform: rotateY(-90deg) translateZ(50px); }
+.top    { transform: rotateX(90deg) translateZ(50px); }
+.bottom { transform: rotateX(-90deg) translateZ(50px); }
+
+@keyframes spin {
+  from { transform: rotateX(0deg) rotateY(0deg); }
+  to   { transform: rotateX(360deg) rotateY(360deg); }
 }
 </style>

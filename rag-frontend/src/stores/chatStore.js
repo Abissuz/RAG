@@ -7,19 +7,38 @@ const api = axios.create({
 
 export const useChatStore = defineStore('chat', {
   state: () => ({
-    messages: [], // Array de objetos { sender: 'user'|'ai', text: '' }
+    messages: [],
     isLoading: false,
     error: null,
+    pendingFile: null,          // archivo adjunto pero no subido aún
+    uploadedFileName: null,     // archivo ya procesado en el backend
   }),
 
   actions: {
     async sendMessage(pregunta) {
       this.isLoading = true;
       this.error = null;
-      
-      // Agregamos el mensaje del usuario inmediatamente
-      this.messages.push({ sender: 'user', text: pregunta });
 
+      // Si hay un archivo adjunto, lo subimos primero
+      if (this.pendingFile) {
+        try {
+          const formData = new FormData();
+          formData.append('file', this.pendingFile);
+          await api.post('/upload/', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
+          this.uploadedFileName = this.pendingFile.name;
+          this.pendingFile = null; // ya se procesó
+        } catch (err) {
+          this.error = 'Error al subir el archivo.';
+          console.error(err);
+          this.isLoading = false;
+          return;
+        }
+      }
+
+      // Enviamos la pregunta
+      this.messages.push({ sender: 'user', text: pregunta });
       try {
         const response = await api.post('/chat/', { pregunta });
         this.messages.push({ sender: 'ai', text: response.data.respuesta });
@@ -31,21 +50,16 @@ export const useChatStore = defineStore('chat', {
       }
     },
 
-    async uploadDocument(file) {
-      this.isLoading = true;
-      const formData = new FormData();
-      formData.append('file', file);
+    setPendingFile(file) {
+      this.pendingFile = file;
+    },
 
-      try {
-        await api.post('/upload/', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
-        // Aquí podrías agregar un mensaje de éxito al chat
-      } catch (err) {
-        this.error = "Error al subir el archivo.";
-      } finally {
-        this.isLoading = false;
-      }
-    }
-  }
+    clearPendingFile() {
+      this.pendingFile = null;
+    },
+
+    clearUploadedFile() {
+      this.uploadedFileName = null;
+    },
+  },
 });
